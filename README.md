@@ -142,7 +142,7 @@ docs/screenshot.png               screenshot for this README
 - The data only changes when the workflow runs. It is not live.
 - Covers load from books.toscrape.com. If that site is down, the page shows
   the title on a plain cover instead.
-- The whole database (about 1 MB) is downloaded when the page opens. That is
+- The whole database (about 2 MB) is downloaded when the page opens. That is
   fine for 1,000 books but would not scale to millions.
 - The reading list lives in one browser and does not sync between devices.
 - Opening `index.html` directly from disk does not work (see Setup).

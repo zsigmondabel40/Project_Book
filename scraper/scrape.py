@@ -219,6 +219,9 @@ def parse_book(html, page_url):
         after = siblings[siblings.index(heading) + 1:]
         paragraph = next((n for n in after if n.tag == "p"), None)
         description = paragraph.text() if paragraph else None
+        if description:
+            # The shop cuts long descriptions with a trailing "...more".
+            description = re.sub(r"\s*\.\.\.more$", "", description)
 
     image = tree.find("div", id="product_gallery")
     image = image.find("img") if image else None

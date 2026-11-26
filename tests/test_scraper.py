@@ -69,6 +69,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(book["stock"], 22)
         self.assertTrue(book["description"].startswith("It's hard to imagine"))
         self.assertIn("poetry & drawings", book["description"])  # entities decoded
+        self.assertTrue(book["description"].endswith("anniversary."))  # "...more" removed
         self.assertEqual(book["image_url"], self.base + "media/cache/fe/72/attic.jpg")
 
     def test_book_without_description_and_out_of_stock(self):
