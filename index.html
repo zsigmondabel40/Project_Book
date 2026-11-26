@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shelf Life: the Books to Scrape catalogue</title>
+  <meta name="description" content="1,000 books scraped from books.toscrape.com into a SQLite database and searched in the browser.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..600&family=Instrument+Sans:wght@400..600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <!-- sql.js: SQLite compiled to WebAssembly, so the page can query books.db itself -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
+</head>
+<body>
+  <a class="skip" href="#results">Skip to the books</a>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      <h1>Shelf Life</h1>
+      <p class="tagline">Every book from Books to Scrape, kept in a SQLite database and searched right here in your browser.</p>
+      <p class="facts" id="facts">Opening the database…</p>
+      <label class="search">
+        <span class="sr-only">Search titles and descriptions</span>
+        <input id="search" type="search" placeholder="Search 1,000 titles and descriptions" autocomplete="off">
+      </label>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="filters" aria-label="Filters">
+      <details class="filters-box" id="filters-box" open>
+        <summary>Filters</summary>
+
+        <fieldset class="filter">
+          <legend>Rating</legend>
+          <div class="rating-filter" id="rating-filter"></div>
+        </fieldset>
+
+        <fieldset class="filter">
+          <legend>Price</legend>
+          <label class="price-filter">
+            <span id="price-label">Any price</span>
+            <input id="max-price" type="range" min="10" max="60" step="1" value="60" aria-describedby="price-label">
+          </label>
+        </fieldset>
+
+        <label class="check">
+          <input id="in-stock" type="checkbox">
+          <span>In stock only</span>
+        </label>
+
+        <fieldset class="filter">
+          <legend>Category</legend>
+          <ul class="categories" id="categories"></ul>
+        </fieldset>
+
+        <button class="link-btn" id="clear" type="button">Clear all filters</button>
+      </details>
+    </aside>
+
+    <main id="results" class="results">
+      <div class="toolbar">
+        <p class="count" id="count" role="status" aria-live="polite"></p>
+        <button class="list-toggle" id="list-toggle" type="button" aria-pressed="false">Reading list</button>
+        <label class="sort">
+          <span>Sort by</span>
+          <select id="sort">
+            <option value="title">Title</option>
+            <option value="price_asc">Price, low to high</option>
+            <option value="price_desc">Price, high to low</option>
+            <option value="rating">Rating</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="notice" id="notice" hidden></div>
+
+      <ol class="shelf" id="shelf"></ol>
+      <p class="empty" id="empty" hidden></p>
+      <button class="btn more" id="more" type="button" hidden>Show more books</button>
+
+      <details class="sql-box">
+        <summary>See the SQL behind this list</summary>
+        <p>Every change to the filters builds a new query and runs it on <code>books.db</code> inside your browser.</p>
+        <pre><code id="sql"></code></pre>
+      </details>
+    </main>
+  </div>
+
+  <dialog class="book" id="book" aria-labelledby="book-title">
+    <form method="dialog" class="book-close"><button class="icon-btn" aria-label="Close">&times;</button></form>
+    <div class="book-body">
+      <img class="book-cover" id="book-cover" alt="">
+      <div class="book-text">
+        <p class="book-category" id="book-category"></p>
+        <h2 id="book-title"></h2>
+        <div class="book-line">
+          <span class="price" id="book-price"></span>
+          <span class="stars" id="book-stars"></span>
+          <span id="book-stock"></span>
+        </div>
+        <p class="book-desc" id="book-desc"></p>
+        <dl class="book-facts">
+          <dt>UPC</dt><dd id="book-upc"></dd>
+        </dl>
+        <div class="book-actions">
+          <button class="btn btn-primary" id="book-save" type="button"></button>
+          <a id="book-link" target="_blank" rel="noopener">View on Books to Scrape</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="footer">
+    <p>Data scraped from <a href="https://books.toscrape.com/">books.toscrape.com</a>, a sandbox shop made for scraping practice. Its prices and ratings are random and have no real meaning. Covers load from that site.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
