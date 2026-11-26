@@ -293,12 +293,13 @@ h1 {
   font-size: 16px;
   font-weight: 600;
   line-height: 1.3;
+}
+/* Long titles stop after three lines; the full title is in the details view. */
+.book-name button {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-.book-name button {
   padding: 0;
   border: 0;
   background: none;
