@@ -1,0 +1,53 @@
+# Scrapes books.toscrape.com on GitHub's computers and commits data/books.db.
+#
+# Runs when the scraper or its tests change, or by hand:
+# Actions tab -> "Scrape books" -> "Run workflow".
+
+name: Scrape books
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scraper/**"
+      - "tests/**"
+      - ".github/workflows/scrape.yml"
+
+permissions:
+  contents: write   # needed to commit the updated database
+
+concurrency:
+  group: scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test the scraper on the saved pages
+        run: python -m unittest discover -s tests -v
+
+      - name: Scrape books.toscrape.com into data/books.db
+        run: python scraper/scrape.py --db data/books.db
+
+      - name: Commit the updated database
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/books.db
+          if git diff --cached --quiet; then
+            echo "The database did not change."
+          else
+            git commit -m "Update books database"
+            git push
+          fi
