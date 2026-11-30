@@ -154,15 +154,11 @@ docs/screenshot.png               screenshot for this README
 
 ## Learning
 
-This was the first project where I really learned to use GitHub: I worked
-step by step, kept the first working version on its own branch, built the new
-features on a separate branch and merged them with a pull request, so every
-version can still be checked. I also learned that GitHub can do more than
-store code, because a GitHub Actions workflow runs my scraper on GitHub's
-computers and saves the results to the database, so I didn't need to install
-Python. Working with AI let me add creative features like today's pick,
-recommendations and a "blind date with a book", which made the project much
-more fun to build.
+This was my first project using GitHub properly: I built it step by step, kept
+each version on its own branch and joined them with a pull request. I also
+learned that GitHub Actions can run my scraper online, so I didn't need to
+install Python. With AI I could add fun extras like recommendations and a
+"blind date with a book".
 
 ## Limitations and assistance
 
