@@ -157,8 +157,8 @@ AUDIT.md                          publication audit
 
 This was my first project using GitHub properly: I built it step by step, kept
 each version on its own branch and joined them with a pull request. My
-challenge was running the Python scraper without installing Python, so I let
-GitHub Actions run it online. With AI I could add fun extras like recommendations and a
+challenge was running the Python scraper without installing Python, so I used
+Claude Code to set it up to run online on GitHub. With AI I could add fun extras like recommendations and a
 "blind date with a book".
 
 ## Limitations and assistance
