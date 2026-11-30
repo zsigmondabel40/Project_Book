@@ -30,6 +30,10 @@ let wrapRound = 0;   // "Wrap three new books" moves this on
 const DAY = Math.floor(Date.now() / 86400000);
 const daySeed = (extra = 0) => ((DAY + extra * 31) % 997) + 7;
 
+// Kept out of the featured spots (today's pick, default picks, blind dates),
+// but still in the shop and in recommendations if you save such books.
+const NOT_FEATURED = 'Erotica';
+
 const SPINE_COLOURS = ['#7d2e2e', '#2f4f6f', '#7a611b', '#3e5c3a', '#5b3f5e', '#2f5d5a', '#6b4a2f', '#41474f'];
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -317,15 +321,16 @@ function renderFacts() {
 /* ---------- Today's pick: a five-star book that changes daily ---------- */
 
 function renderToday() {
-  const where = 'WHERE b.rating = 5 AND b.stock > 0 AND b.description IS NOT NULL';
-  const [{ n }] = rows(`SELECT COUNT(*) AS n FROM books AS b ${where}`);
+  const from = 'FROM books AS b JOIN categories AS c ON c.id = b.category_id';
+  const where = 'WHERE b.rating = 5 AND b.stock > 0 AND b.description IS NOT NULL AND c.name != ?';
+  const [{ n }] = rows(`SELECT COUNT(*) AS n ${from} ${where}`, [NOT_FEATURED]);
   if (!n) return;
   const [book] = rows(
     `SELECT b.upc, b.title, b.price_gbp, b.rating, b.image_url, c.name AS category
-     FROM books AS b JOIN categories AS c ON c.id = b.category_id
+     ${from}
      ${where}
      ORDER BY b.upc
-     LIMIT 1 OFFSET ?`, [DAY % n]);
+     LIMIT 1 OFFSET ?`, [NOT_FEATURED, DAY % n]);
 
   const cover = $('#today-cover');
   cover.dataset.open = book.upc;
@@ -395,7 +400,8 @@ FROM (
   FROM books AS b
   JOIN categories AS c ON c.id = b.category_id
   WHERE b.rating = 5
-    AND b.stock > 0${exclude ? `
+    AND b.stock > 0
+    AND c.name != ?${exclude ? `
     AND b.upc NOT IN (${exclude})` : ''}
 )
 WHERE pick = 1
@@ -425,7 +431,7 @@ function recommendations() {
   if (picks.length < 6) {
     const skip = [...saved, ...picks.map((b) => b.upc)];
     const sql = FIVE_STAR_MIX_SQL(skip.map(() => '?').join(', '));
-    const params = [daySeed(), ...skip, daySeed(1), 6 - picks.length];
+    const params = [daySeed(), NOT_FEATURED, ...skip, daySeed(1), 6 - picks.length];
     for (const book of rows(sql, params)) {
       picks.push({ ...book, reason: `Five stars in ${book.category}` });
     }
@@ -480,11 +486,11 @@ function renderParcels() {
               c.name AS category,
               ROW_NUMBER() OVER (PARTITION BY b.category_id ORDER BY (b.rowid * ?) % 1009) AS pick
        FROM books AS b JOIN categories AS c ON c.id = b.category_id
-       WHERE b.rating >= 3 AND LENGTH(b.description) > 200
+       WHERE b.rating >= 3 AND LENGTH(b.description) > 200 AND c.name != ?
      )
      WHERE pick = 1
      ORDER BY (category_id * ?) % 97
-     LIMIT 3`, [daySeed(wrapRound + 2), daySeed(wrapRound + 3)]);
+     LIMIT 3`, [daySeed(wrapRound + 2), NOT_FEATURED, daySeed(wrapRound + 3)]);
 
   const list = $('#parcels');
   list.replaceChildren();
