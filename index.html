@@ -13,19 +13,61 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
 </head>
 <body>
-  <a class="skip" href="#results">Skip to the books</a>
+  <a class="skip" href="#browse">Skip to the books</a>
 
   <header class="masthead">
     <div class="masthead-inner">
-      <h1>Shelf Life</h1>
-      <p class="tagline">Every book from Books to Scrape, kept in a SQLite database and searched right here in your browser.</p>
-      <p class="facts" id="facts">Opening the database…</p>
-      <label class="search">
-        <span class="sr-only">Search titles and descriptions</span>
-        <input id="search" type="search" placeholder="Search 1,000 titles and descriptions" autocomplete="off">
-      </label>
+      <div class="masthead-text">
+        <h1>Shelf Life</h1>
+        <p class="tagline">Every book from Books to Scrape, kept in a SQLite database and searched right here in your browser.</p>
+        <p class="facts" id="facts">Opening the database…</p>
+        <label class="search">
+          <span class="sr-only">Search titles and descriptions</span>
+          <input id="search" type="search" placeholder="Search 1,000 titles and descriptions" autocomplete="off">
+        </label>
+      </div>
+      <aside class="today" id="today" aria-labelledby="today-h" hidden>
+        <h2 class="today-h" id="today-h">Today&rsquo;s pick</h2>
+        <button class="today-cover" id="today-cover" type="button"></button>
+        <div class="today-text">
+          <p class="today-title" id="today-title"></p>
+          <p class="today-meta" id="today-meta"></p>
+        </div>
+      </aside>
+    </div>
+
+    <!-- The 50 categories as book spines: height = number of books -->
+    <div class="spine-shelf">
+      <div class="spines" id="spines" role="group" aria-label="Browse by category"></div>
     </div>
   </header>
+
+  <section class="discover" aria-label="Discover">
+    <section class="recs" aria-labelledby="recs-h">
+      <div class="section-head">
+        <h2 id="recs-h">Recommended for you</h2>
+        <p class="section-note" id="recs-why"></p>
+      </div>
+      <ol class="rec-row" id="recs"></ol>
+      <details class="sql-mini">
+        <summary>How these were picked</summary>
+        <pre><code id="recs-sql"></code></pre>
+      </details>
+    </section>
+
+    <section class="blind" aria-labelledby="blind-h">
+      <div class="section-head">
+        <div>
+          <h2 id="blind-h">Blind date with a book</h2>
+          <p class="section-note">Three books wrapped in brown paper. Judge them by their blurb, then unwrap the one you like.</p>
+        </div>
+        <button class="btn" id="rewrap" type="button">Wrap three new books</button>
+      </div>
+      <ol class="parcels" id="parcels"></ol>
+    </section>
+  </section>
+
+  <h2 class="browse-h" id="browse">Browse the shop</h2>
 
   <div class="layout">
     <aside class="filters" aria-label="Filters">
@@ -109,6 +151,10 @@
           <a id="book-link" target="_blank" rel="noopener">View on Books to Scrape</a>
         </div>
       </div>
+    </div>
+    <div class="similar" id="similar-box">
+      <h3>You might also like</h3>
+      <ol class="similar-row" id="similar"></ol>
     </div>
   </dialog>
 
