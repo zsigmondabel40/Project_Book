@@ -154,17 +154,15 @@ docs/screenshot.png               screenshot for this README
 
 ## Learning
 
-> **To do before submitting:** write this section yourself, in your own words.
-> It is graded on what *you* learned and can explain. Some points you could
-> cover:
->
-> - How the scraper finds every book (categories, "next" pages, book pages)
->   and why each book keeps the category it was listed under.
-> - Why the database is replaced in one transaction, and what the safety guard
->   protects against.
-> - How a SQLite file can be queried inside a browser, and what the "See the
->   SQL" panel shows.
-> - A challenge you hit and how you approached it.
+This was the first project where I really learned to use GitHub: I worked
+step by step, kept the first working version on its own branch, built the new
+features on a separate branch and merged them with a pull request, so every
+version can still be checked. I also learned that GitHub can do more than
+store code, because a GitHub Actions workflow runs my scraper on GitHub's
+computers and saves the results to the database, so I didn't need to install
+Python. Working with AI let me add creative features like today's pick,
+recommendations and a "blind date with a book", which made the project much
+more fun to build.
 
 ## Limitations and assistance
 

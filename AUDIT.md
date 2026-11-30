@@ -50,7 +50,7 @@ Secret values and personal details are not reproduced here.
 | Finding | Fix |
 |---|---|
 | C1 | The merge commit was recreated with the same files, parents, date and message, but with the GitHub noreply address, and `main` was updated to it. Later merges are done locally so they always use the noreply address. |
-| C2 | Left for the author: the Learning section has to be written in the author's own words. |
+| C2 | The author wrote the Learning section in their own words (added after run 2 through a separate pull request; checked: all seven README sections are now filled in). |
 | C3 | This file, added through a pull request. |
 | R1 | Already covered: the README (Data persistence) and a comment in `.gitignore` explain that the website reads `books.db`, so it is committed on purpose. |
 | R2 | Accepted for a course project: the versions are GitHub's own official actions. |
@@ -65,8 +65,8 @@ Same prompt and checks on the `audit` branch.
   the history: no new findings (only the book descriptions noted above).
 - Working tree clean, no generated or local files tracked except
   `data/books.db` (intentional).
-- README contains all seven sections; the Learning text is still to be
-  written by the author.
+- README contains all seven sections; the Learning text was still to be
+  written by the author at this point (done afterwards, see C2).
 
 In addition (outside the read-only audit): the 10 scraper tests pass on the
 saved copy of the site, the database holds 1,000 books in 50 categories, the
