@@ -20,7 +20,19 @@ install anything:
 - **Store:** it writes them into a SQLite file, `data/books.db`.
 - **Present:** *Shelf Life*, a bookshop page that opens `books.db` with
   [sql.js](https://sql.js.org) (SQLite compiled to WebAssembly) and answers
-  every search and filter with a real SQL query.
+  every search, filter and recommendation with a real SQL query.
+
+Besides browsing, the page helps you find something to read:
+
+- **The category bookshelf:** the 50 categories drawn as book spines along
+  the header. A taller spine means more books. Click one to browse it.
+- **Today's pick:** one five-star book, a different one each day.
+- **Recommended for you:** six books based on your reading list (the same
+  categories, four stars or more, close to the prices you usually pick).
+  With an empty list it shows five-star books from six different categories.
+- **Blind date with a book:** three books wrapped in brown paper. You see only
+  the blurb, category, price and rating, and unwrap the one you like.
+- **You might also like:** four similar books in every book's details.
 
 The scraper runs on GitHub's computers through GitHub Actions, and the page is
 served by GitHub Pages.
@@ -71,18 +83,37 @@ keeps a history of when it was collected. The page shows the date of the
 latest run.
 
 **On the visitor's device:** the reading list is stored in the browser's
-`localStorage` (`shelf-life:reading-list`), so it stays between visits.
+`localStorage` (`shelf-life:reading-list`), so it stays between visits. The
+recommendations are recalculated from it with SQL every time it changes:
+
+```sql
+WITH saved AS (SELECT upc, title, category_id, price_gbp FROM books WHERE upc IN (...)),
+taste AS (SELECT category_id, COUNT(*) AS saved_here, AVG(price_gbp) AS usual_price,
+                 MIN(title) AS example
+          FROM saved GROUP BY category_id)
+SELECT b.*, t.example AS because
+FROM books AS b JOIN taste AS t ON t.category_id = b.category_id
+WHERE b.upc NOT IN (SELECT upc FROM saved) AND b.rating >= 4 AND b.stock > 0
+ORDER BY t.saved_here DESC, b.rating DESC, ABS(b.price_gbp - t.usual_price)
+LIMIT 6
+```
 
 ## User interaction
 
 Open the live page, then:
 
+- **Click a spine** on the header bookshelf to jump to that category (click
+  it again to go back to all books), or open **Today's pick**.
+- **Recommended for you** changes as you add books to your reading list.
+  **How these were picked** shows the SQL behind it.
+- **Blind date with a book:** read a blurb, press **Unwrap**, then **See the
+  book** or **Wrap it back**. **Wrap three new books** deals a fresh set.
 - **Search** titles and descriptions from the box at the top.
 - **Filter** by rating, maximum price, in-stock only, and category (with book
   counts) in the left column. **Clear all filters** resets them.
 - **Sort** by title, price or rating. **Show more books** loads 24 more.
-- Click a cover or title for the **book details**: description, stock, UPC
-  and a link to the original page.
+- Click a cover or title for the **book details**: description, stock, UPC,
+  a link to the original page, and four similar books.
 - Use the **bookmark** on any book to add it to your **reading list**. The
   Reading list button shows only those books, with their total price.
 - Open **See the SQL behind this list** to see the exact query that produced
@@ -145,6 +176,8 @@ docs/screenshot.png               screenshot for this README
 - The whole database (about 2 MB) is downloaded when the page opens. That is
   fine for 1,000 books but would not scale to millions.
 - The reading list lives in one browser and does not sync between devices.
+- Recommendations are simple rules (category, rating, price), not machine
+  learning, and the shop's ratings are random, so treat them as playful.
 - Opening `index.html` directly from disk does not work (see Setup).
 
 **Assistance**

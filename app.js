@@ -24,6 +24,14 @@ const state = {
 let db = null;
 let priceCeiling = 60;
 let readingList = loadList();
+let wrapRound = 0;   // "Wrap three new books" moves this on
+
+// A number that changes once a day, so daily picks stay put until tomorrow.
+const DAY = Math.floor(Date.now() / 86400000);
+const daySeed = (extra = 0) => ((DAY + extra * 31) % 997) + 7;
+
+const SPINE_COLOURS = ['#7d2e2e', '#2f4f6f', '#7a611b', '#3e5c3a', '#5b3f5e', '#2f5d5a', '#6b4a2f', '#41474f'];
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- Reading list (localStorage) ---------- */
 
@@ -199,16 +207,7 @@ function render() {
     cover.type = 'button';
     cover.dataset.open = book.upc;
     cover.setAttribute('aria-label', `Open ${book.title}`);
-    if (book.image_url) {
-      const img = el('img');
-      img.src = book.image_url;
-      img.alt = '';
-      img.loading = 'lazy';
-      img.addEventListener('error', () => img.replaceWith(el('span', 'no-cover', book.title)), { once: true });
-      cover.append(img);
-    } else {
-      cover.append(el('span', 'no-cover', book.title));
-    }
+    cover.append(coverImage(book));
 
     const info = el('div', 'book-info');
     const name = el('h3', 'book-name');
@@ -249,6 +248,9 @@ function render() {
 function renderFilters() {
   for (const button of document.querySelectorAll('.category')) {
     button.setAttribute('aria-pressed', String(button.dataset.name === (state.category || '')));
+  }
+  for (const spine of document.querySelectorAll('.spine')) {
+    spine.setAttribute('aria-pressed', String(spine.dataset.name === state.category));
   }
   for (const button of document.querySelectorAll('.rating-option')) {
     button.setAttribute('aria-pressed', String(Number(button.dataset.rating) === state.minRating));
@@ -312,6 +314,240 @@ function renderFacts() {
   $('#search').placeholder = `Search ${stats.books.toLocaleString('en-GB')} titles and descriptions`;
 }
 
+/* ---------- Today's pick: a five-star book that changes daily ---------- */
+
+function renderToday() {
+  const where = 'WHERE b.rating = 5 AND b.stock > 0 AND b.description IS NOT NULL';
+  const [{ n }] = rows(`SELECT COUNT(*) AS n FROM books AS b ${where}`);
+  if (!n) return;
+  const [book] = rows(
+    `SELECT b.upc, b.title, b.price_gbp, b.rating, b.image_url, c.name AS category
+     FROM books AS b JOIN categories AS c ON c.id = b.category_id
+     ${where}
+     ORDER BY b.upc
+     LIMIT 1 OFFSET ?`, [DAY % n]);
+
+  const cover = $('#today-cover');
+  cover.dataset.open = book.upc;
+  cover.setAttribute('aria-label', `Open ${book.title}`);
+  cover.replaceChildren(coverImage(book));
+  $('#today-title').textContent = book.title;
+  $('#today-meta').replaceChildren(el('span', 'price', money(book.price_gbp)), stars(book.rating),
+    el('span', '', book.category));
+  $('#today').hidden = false;
+}
+
+/* ---------- The category bookshelf ---------- */
+
+function renderSpines() {
+  const categories = rows(
+    `SELECT c.name, COUNT(b.upc) AS n, ROUND(AVG(b.rating), 1) AS avg_rating
+     FROM categories AS c LEFT JOIN books AS b ON b.category_id = c.id
+     GROUP BY c.id ORDER BY c.name COLLATE NOCASE`);
+  const box = $('#spines');
+  categories.forEach((cat, i) => {
+    const spine = el('button', 'spine', cat.name);
+    spine.type = 'button';
+    spine.dataset.name = cat.name;
+    // Taller spine = more books (log scale, so 1 book and 152 books both fit).
+    spine.style.setProperty('--h', `${Math.round(76 + 20 * Math.log2(cat.n + 1))}px`);
+    spine.style.setProperty('--c', SPINE_COLOURS[i % SPINE_COLOURS.length]);
+    spine.title = `${cat.name}: ${cat.n} ${cat.n === 1 ? 'book' : 'books'}, ${cat.avg_rating} stars on average`;
+    spine.setAttribute('aria-label', spine.title);
+    box.append(spine);
+  });
+}
+
+/* ---------- Recommended for you ---------- */
+
+const SAVED_TASTE_SQL = (placeholders) => `WITH saved AS (
+  SELECT upc, title, category_id, price_gbp
+  FROM books
+  WHERE upc IN (${placeholders})
+),
+taste AS (
+  SELECT category_id,
+         COUNT(*) AS saved_here,
+         AVG(price_gbp) AS usual_price,
+         MIN(title) AS example
+  FROM saved
+  GROUP BY category_id
+)
+SELECT b.upc, b.title, b.price_gbp, b.rating, b.image_url,
+       c.name AS category, t.example AS because
+FROM books AS b
+JOIN taste AS t ON t.category_id = b.category_id
+JOIN categories AS c ON c.id = b.category_id
+WHERE b.upc NOT IN (SELECT upc FROM saved)
+  AND b.rating >= 4
+  AND b.stock > 0
+ORDER BY t.saved_here DESC, b.rating DESC, ABS(b.price_gbp - t.usual_price)
+LIMIT 6`;
+
+const FIVE_STAR_MIX_SQL = (exclude) => `SELECT upc, title, price_gbp, rating, image_url, category
+FROM (
+  SELECT b.upc, b.title, b.price_gbp, b.rating, b.image_url, b.category_id,
+         c.name AS category,
+         ROW_NUMBER() OVER (
+           PARTITION BY b.category_id
+           ORDER BY (b.rowid * ?) % 1009
+         ) AS pick
+  FROM books AS b
+  JOIN categories AS c ON c.id = b.category_id
+  WHERE b.rating = 5
+    AND b.stock > 0${exclude ? `
+    AND b.upc NOT IN (${exclude})` : ''}
+)
+WHERE pick = 1
+ORDER BY (category_id * ?) % 97
+LIMIT ?`;
+
+function recommendations() {
+  const saved = [...readingList];
+  const picks = [];
+  const sqlShown = [];
+
+  if (saved.length) {
+    const sql = SAVED_TASTE_SQL(saved.map(() => '?').join(', '));
+    let lastCategory = null;
+    for (const book of rows(sql, saved)) {
+      // Say why once per category, then keep it short.
+      const reason = book.category === lastCategory
+        ? `More ${book.category}`
+        : `Because you saved \u201c${book.because}\u201d`;
+      lastCategory = book.category;
+      picks.push({ ...book, reason });
+    }
+    sqlShown.push(readableSql(sql, saved));
+  }
+
+  // Top up with five-star books from different categories.
+  if (picks.length < 6) {
+    const skip = [...saved, ...picks.map((b) => b.upc)];
+    const sql = FIVE_STAR_MIX_SQL(skip.map(() => '?').join(', '));
+    const params = [daySeed(), ...skip, daySeed(1), 6 - picks.length];
+    for (const book of rows(sql, params)) {
+      picks.push({ ...book, reason: `Five stars in ${book.category}` });
+    }
+    sqlShown.push(readableSql(sql, params));
+  }
+  return { picks, sql: sqlShown.join('\n\n-- then, to fill the row:\n\n') };
+}
+
+function renderRecs() {
+  const { picks, sql } = recommendations();
+  const list = $('#recs');
+  list.replaceChildren();
+  for (const book of picks) {
+    const item = el('li', 'rec');
+    const cover = el('button', 'cover-btn');
+    cover.type = 'button';
+    cover.dataset.open = book.upc;
+    cover.setAttribute('aria-label', `Open ${book.title}`);
+    cover.append(coverImage(book));
+    const name = el('h3', 'book-name');
+    const nameButton = el('button', '', book.title);
+    nameButton.type = 'button';
+    nameButton.dataset.open = book.upc;
+    name.append(nameButton);
+    const meta = el('div', 'book-meta');
+    meta.append(el('span', 'price', money(book.price_gbp)), stars(book.rating));
+    item.append(cover, el('p', 'rec-reason', book.reason), name, meta);
+    list.append(item);
+  }
+  const n = readingList.size;
+  $('#recs-why').textContent = n
+    ? `Based on the ${n} ${n === 1 ? 'book' : 'books'} in your reading list: the same categories, four stars or more, close to the prices you pick.`
+    : 'Five-star books from six different categories, changing every day. Save books to your reading list and these picks will follow your taste.';
+  $('#recs-sql').textContent = sql;
+}
+
+/* ---------- Blind date with a book ---------- */
+
+function blurbWithoutTitle(description, title) {
+  // Hide the title if the blurb mentions it, then cut to a teaser.
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let text = description.replace(new RegExp(escaped, 'gi'), 'this book');
+  if (text.length > 260) text = `${text.slice(0, 260).replace(/\s+\S*$/, '')}\u2026`;
+  return text;
+}
+
+function renderParcels() {
+  const books = rows(
+    `SELECT upc, title, price_gbp, rating, image_url, description, category
+     FROM (
+       SELECT b.upc, b.title, b.price_gbp, b.rating, b.image_url, b.description, b.category_id,
+              c.name AS category,
+              ROW_NUMBER() OVER (PARTITION BY b.category_id ORDER BY (b.rowid * ?) % 1009) AS pick
+       FROM books AS b JOIN categories AS c ON c.id = b.category_id
+       WHERE b.rating >= 3 AND LENGTH(b.description) > 200
+     )
+     WHERE pick = 1
+     ORDER BY (category_id * ?) % 97
+     LIMIT 3`, [daySeed(wrapRound + 2), daySeed(wrapRound + 3)]);
+
+  const list = $('#parcels');
+  list.replaceChildren();
+  books.forEach((book, i) => {
+    const item = el('li', 'parcel');
+    const inner = el('div', 'parcel-inner');
+
+    const wrap = el('div', 'face wrap');
+    const tag = el('div', 'tag');
+    const meta = el('p', 'tag-meta');
+    meta.append(el('span', '', book.category), el('span', 'price', money(book.price_gbp)), stars(book.rating));
+    tag.append(meta, el('p', 'blurb', blurbWithoutTitle(book.description, book.title)));
+    const unwrap = el('button', 'btn btn-primary unwrap', 'Unwrap');
+    unwrap.type = 'button';
+    unwrap.dataset.parcel = i;
+    unwrap.setAttribute('aria-expanded', 'false');
+    unwrap.setAttribute('aria-label', `Unwrap blind date ${i + 1}`);
+    wrap.append(tag, unwrap);
+
+    const reveal = el('div', 'face reveal');
+    reveal.setAttribute('aria-hidden', 'true');
+    reveal.inert = true;
+    const details = el('button', 'btn btn-primary', 'See the book');
+    details.type = 'button';
+    details.dataset.open = book.upc;
+    const rewrap = el('button', 'btn', 'Wrap it back');
+    rewrap.type = 'button';
+    rewrap.dataset.parcel = i;
+    const actions = el('div', 'reveal-actions');
+    actions.append(details, rewrap);
+    reveal.append(coverImage(book), el('p', 'reveal-title', book.title), actions);
+
+    inner.append(wrap, reveal);
+    item.append(inner);
+    list.append(item);
+  });
+}
+
+function toggleParcel(index) {
+  const parcel = document.querySelectorAll('.parcel')[index];
+  const open = !parcel.classList.contains('is-open');
+  parcel.classList.toggle('is-open', open);
+  const [wrap, reveal] = parcel.querySelectorAll('.face');
+  wrap.inert = open;
+  wrap.setAttribute('aria-hidden', String(open));
+  reveal.inert = !open;
+  reveal.setAttribute('aria-hidden', String(!open));
+  parcel.querySelector('.unwrap').setAttribute('aria-expanded', String(open));
+  // Move focus to the side that is now showing.
+  const target = open ? reveal.querySelector('[data-open]') : wrap.querySelector('.unwrap');
+  setTimeout(() => target.focus(), prefersReducedMotion() ? 0 : 350);
+}
+
+function coverImage(book) {
+  if (!book.image_url) return el('span', 'no-cover', book.title);
+  const img = el('img');
+  img.src = book.image_url;
+  img.alt = '';
+  img.loading = 'lazy';
+  img.addEventListener('error', () => img.replaceWith(el('span', 'no-cover', book.title)), { once: true });
+  return img;
+}
+
 /* ---------- Book details ---------- */
 
 let openUpc = null;
@@ -336,7 +572,36 @@ function openBook(upc) {
   $('#book-upc').textContent = book.upc;
   $('#book-link').href = book.url;
   renderSaveInDialog();
-  $('#book').showModal();
+  renderSimilar(book.upc);
+  const dialog = $('#book');
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+
+// Same category first, then higher rating and closest price.
+function renderSimilar(upc) {
+  const similar = rows(
+    `SELECT b.upc, b.title, b.image_url, b.price_gbp, b.rating
+     FROM books AS b
+     JOIN books AS this ON this.upc = ?
+     WHERE b.upc != this.upc
+     ORDER BY (b.category_id != this.category_id) * 100
+              + (5 - b.rating) * 4
+              + ABS(b.price_gbp - this.price_gbp)
+     LIMIT 4`, [upc]);
+  const list = $('#similar');
+  list.replaceChildren();
+  for (const book of similar) {
+    const item = el('li');
+    const button = el('button');
+    button.type = 'button';
+    button.dataset.open = book.upc;
+    button.append(coverImage(book), el('span', '', book.title),
+      el('span', 'meta', `${money(book.price_gbp)}, ${book.rating} stars`));
+    item.append(button);
+    list.append(item);
+  }
+  $('#similar-box').hidden = similar.length === 0;
 }
 
 function renderSaveInDialog() {
@@ -348,6 +613,7 @@ function toggleSaved(upc) {
   else readingList.add(upc);
   saveList();
   render();
+  renderRecs();
 }
 
 /* ---------- Events ---------- */
@@ -431,6 +697,34 @@ function bindEvents() {
     if (opener) openBook(opener.dataset.open);
   });
 
+  $('#spines').addEventListener('click', (event) => {
+    const spine = event.target.closest('.spine');
+    if (!spine) return;
+    // Clicking the category that is already chosen puts it back.
+    state.category = state.category === spine.dataset.name ? null : spine.dataset.name;
+    resetPaging();
+    render();
+    $('#browse').scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  });
+
+  // Covers and titles anywhere outside the shelf open the details.
+  for (const area of ['#today', '#recs', '#parcels', '#similar']) {
+    $(area).addEventListener('click', (event) => {
+      const opener = event.target.closest('[data-open]');
+      if (opener) openBook(opener.dataset.open);
+    });
+  }
+
+  $('#parcels').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-parcel]');
+    if (button) toggleParcel(Number(button.dataset.parcel));
+  });
+
+  $('#rewrap').addEventListener('click', () => {
+    wrapRound += 1;
+    renderParcels();
+  });
+
   $('#book-save').addEventListener('click', () => {
     toggleSaved(openUpc);
     renderSaveInDialog();
@@ -461,6 +755,10 @@ async function init() {
   }
   renderFacts();
   buildFilterControls();
+  renderToday();
+  renderSpines();
+  renderRecs();
+  renderParcels();
   bindEvents();
   render();
 }
