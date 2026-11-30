@@ -50,7 +50,7 @@ Secret values and personal details are not reproduced here.
 | Finding | Fix |
 |---|---|
 | C1 | The merge commit was recreated with the same files, parents, date and message, but with the GitHub noreply address, and `main` was updated to it. Later merges are done locally so they always use the noreply address. |
-| C2 | The author wrote the Learning section in their own words (added after run 2 through a separate pull request; checked: all seven README sections are now filled in). |
+| C2 | The Learning section was filled in after run 2, through separate pull requests, from the author's own points, worded with help from the AI assistant. All seven README sections are now filled in. |
 | C3 | This file, added through a pull request. |
 | R1 | Already covered: the README (Data persistence) and a comment in `.gitignore` explain that the website reads `books.db`, so it is committed on purpose. |
 | R2 | Accepted for a course project: the versions are GitHub's own official actions. |

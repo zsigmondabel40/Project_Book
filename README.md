@@ -150,14 +150,15 @@ tests/test_scraper.py             tests for the scraper
 tests/fixtures/site/              a small saved copy of the site for the tests
 .github/workflows/scrape.yml      runs the tests and the scraper on GitHub
 docs/screenshot.png               screenshot for this README
+AUDIT.md                          publication audit
 ```
 
 ## Learning
 
 This was my first project using GitHub properly: I built it step by step, kept
-each version on its own branch and joined them with a pull request. I also
-learned that GitHub Actions can run my scraper online, so I didn't need to
-install Python. With AI I could add fun extras like recommendations and a
+each version on its own branch and joined them with a pull request. My
+challenge was running the Python scraper without installing Python, so I let
+GitHub Actions run it online. With AI I could add fun extras like recommendations and a
 "blind date with a book".
 
 ## Limitations and assistance
@@ -177,8 +178,9 @@ install Python. With AI I could add fun extras like recommendations and a
 **Assistance**
 
 - Built with help from Claude (Anthropic), an AI assistant, which wrote most
-  of the code from my brief and tested it: the scraper against a saved copy of
-  the site, and the page in a headless browser.
+  of the code from my brief and tested it (the scraper against a saved copy
+  of the site, the page in a headless browser), and helped write this README
+  and the [audit](AUDIT.md).
 - [sql.js](https://github.com/sql-js/sql.js) 1.12.0 (MIT licence), loaded from
   cdnjs.
 - Fonts: [Literata](https://fonts.google.com/specimen/Literata) and
